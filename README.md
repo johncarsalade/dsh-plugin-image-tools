@@ -226,6 +226,11 @@ npm install
 
 ## 兼容性
 
+- **本分支已适配 DSH `0.2.2-rc.3`**：该版本的 composer seat 带 `will-change: transform`，
+  使其成为 `position: fixed` 后代的 containing block（宿主注释明确要求 composer 内的固定
+  遮罩必须 portal 到 `document.body`）。选择卡 Lightbox 改为 `createPortal(…, document.body)`
+  渲染，放大图不再被裁到窗口下半部分；滚轮/双击缩放的光标基准改为图像实际布局左上角
+  （遮罩内边距、图注与缩放条不再造成缩放偏移）。
 - 实测于 DSH `0.2.0-rc.2`（PendingQuestion cancel→dismiss 适配）：0.6.5 起适配 0.1.2-rc.1
   选择卡新协议（`conversation.composer` 链 select 入参为单对象 `pendingInteraction`（原生
   `PendingQuestion`），应答走 `.answer({answers})` / `.cancel()`）；**0.7.0 起 DSH 0.2.0 移除了

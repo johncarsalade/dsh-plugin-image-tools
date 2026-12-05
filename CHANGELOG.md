@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.7.4-ours.1] - 2026-12-05
+
+- Fix: the **choice-card Lightbox was clipped to the bottom half of the window under
+  DSH 0.2.2-rc.3** — that version's composer seat carries `will-change: transform`, which
+  makes it the containing block for `position: fixed` descendants. The Lightbox now
+  renders via `createPortal(…, document.body)` (matching the imperative `openImageZoom`),
+  so the enlarged image displays fully and zoom/pan work again.
+- Fix: wheel/double-click zoom now anchors the cursor to the image's actual layout
+  top-left (`getBoundingClientRect`); overlay padding, the caption, and the zoom bar no
+  longer skew the zoom.
+- Docs: README/README.en compatibility sections updated to the tested DSH `0.2.2-rc.3`.
+
 ## [0.7.4] - 2026-11-28
 
 - 清理：删除 `peerDependencies` 里的 `@deepseek-ai/cordis`。本插件源码不 import 任何

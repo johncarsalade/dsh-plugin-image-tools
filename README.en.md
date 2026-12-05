@@ -249,6 +249,13 @@ See `设计说明.md` for details.
 
 ## Compatibility
 
+- **This fork is adapted to DSH `0.2.2-rc.3`**: that version's composer seat carries
+  `will-change: transform`, which makes it the containing block for `position: fixed`
+  descendants (the host's own comment requires fixed overlays inside the composer to portal
+  to `document.body`). The choice-card lightbox is now rendered with `createPortal(…,
+  document.body)`, so the enlarged image is no longer clipped to the bottom half of the
+  window; wheel/double-click zoom now anchors the cursor to the image's actual layout
+  top-left (overlay padding, the caption, and the zoom bar no longer skew the zoom).
 - Tested on DSH `0.2.0-rc.2` (PendingQuestion cancel→dismiss adaptation): since 0.6.5 the
   choice-card entry is adapted to the 0.1.2-rc.1 protocol (the `conversation.composer` chain
   selector receives a single `pendingInteraction` (the native `PendingQuestion`), and answers
