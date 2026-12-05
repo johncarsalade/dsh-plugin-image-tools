@@ -231,6 +231,11 @@ npm install
   遮罩必须 portal 到 `document.body`）。选择卡 Lightbox 改为 `createPortal(…, document.body)`
   渲染，放大图不再被裁到窗口下半部分；滚轮/双击缩放的光标基准改为图像实际布局左上角
   （遮罩内边距、图注与缩放条不再造成缩放偏移）。
+- **视觉与原生对齐**：选择卡主题对齐原生 `ask_user_question`（卡片外框/阴影、选项行、
+  序号芯片、复选框、推荐徽章、页脚描边/主色按钮、自定义答案输入），悬停/禁用状态按原生
+  惯例处理。图片卡行为：单选题中恰好一项带 `(Recommended)` 标记时默认预选；徽章独立成行
+  置于图片名称下方（宽度自适应文字）；自定义答案行仅在聚焦（未选选项）或已输入文字时
+  高亮。
 - 实测于 DSH `0.2.0-rc.2`（PendingQuestion cancel→dismiss 适配）：0.6.5 起适配 0.1.2-rc.1
   选择卡新协议（`conversation.composer` 链 select 入参为单对象 `pendingInteraction`（原生
   `PendingQuestion`），应答走 `.answer({answers})` / `.cancel()`）；**0.7.0 起 DSH 0.2.0 移除了

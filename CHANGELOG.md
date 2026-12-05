@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.7.4-ours.2] - 2026-12-05
+
+- Theme: the choice card is now aligned with the native `ask_user_question` card — card
+  chrome (elevation stroke, panel shadow, radius, size cap), option rows (radius, border,
+  selected state), 20px number chips, the 14px checkbox (20px seat, `label-primary`
+  checked fill with a visible foreground check), the "Recommended" badge tokens, the
+  footer buttons (native base/outline/primary fills, `.4` disabled), and the custom-answer
+  row/textarea (focus-within states, business-primary caret/focus). Hover rules follow the
+  native `@media (hover: hover)` convention.
+- Fix: the custom-answer row's left edge and its checkbox/text alignment now match the
+  option rows (8px left padding, flex-start, 24px input line-height).
+- Fix: restored a 70vh/620px card height cap so typical pages (4 image cards + options)
+  fit without a scrollbar.
+- Fix: the checked checkbox now shows its check glyph (layered above the fill instead of
+  underneath it), and the 14px box is centered in the 20px indicator seat.
+- Behavior: the custom-answer row now mirrors native — highlighted while focused (only
+  when no single-select option is chosen) and kept highlighted after text is typed; an
+  option stays selected until typing actually clears it.
+- Behavior: on image cards, the "Recommended" badge sits on its own left-aligned line
+  under the image name (pill shrinks to the text width); in single-select questions the
+  recommended image is preselected when exactly one option carries the `(Recommended)`
+  marker.
+
 ## [0.7.4-ours.1] - 2026-12-05
 
 - Fix: the **choice-card Lightbox was clipped to the bottom half of the window under

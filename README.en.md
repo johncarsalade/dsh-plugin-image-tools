@@ -256,6 +256,13 @@ See `设计说明.md` for details.
   document.body)`, so the enlarged image is no longer clipped to the bottom half of the
   window; wheel/double-click zoom now anchors the cursor to the image's actual layout
   top-left (overlay padding, the caption, and the zoom bar no longer skew the zoom).
+- **Native-aligned theme**: the choice card now matches the native `ask_user_question`
+  card (card chrome, option rows, number chips, checkboxes, "Recommended" badge, footer
+  outline/primary buttons, custom-answer field), including the native hover/disabled
+  state conventions. Image-card behaviors: the recommended option is preselected in
+  single-select when exactly one option carries the `(Recommended)` marker; its badge
+  sits on its own line under the image name; the custom-answer row highlights only while
+  focused (with no option chosen) or once text has been typed.
 - Tested on DSH `0.2.0-rc.2` (PendingQuestion cancel→dismiss adaptation): since 0.6.5 the
   choice-card entry is adapted to the 0.1.2-rc.1 protocol (the `conversation.composer` chain
   selector receives a single `pendingInteraction` (the native `PendingQuestion`), and answers
