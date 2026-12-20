@@ -38,10 +38,11 @@
 
 模型在回复里调用 `show_images`，把返回的 markdown 片段粘贴进正文，图片就随文字一起显示。
 
-> 两张效果图均为真实 Web GUI 截图（maid-atelier 皮肤）。
+> 两张效果图均为真实 Web GUI 截图（maid-atelier 皮肤）；截图里的中文按钮来自旧版界面文案，0.7.5 起界面统一为英文。
 
 ## 功能
 
+- 界面文案统一为英文（zh / en 语言环境共用同一套英文文案）。
 - **`ask_user_choice`**（图片 / 图文混合选项）：
   - 每个选项可带一张图片（`path` / `url` / `data`），纯图片、纯文字、图片+文字可同题混排；
   - 支持多题分页、单选/多选、自定义答案、跳过、推荐标注
@@ -49,7 +50,7 @@
   - 点击缩略图（或放大镜按钮）弹出 Lightbox 大图，Esc / 点遮罩 / 关闭按钮退出。
 - **`show_images`**（回复内嵌图片）：
   - 一次展示 1~9 张图，每张可带 `caption` 说明；
-  - 工具返回绝对 URL 的 markdown 图片片段，模型原样粘贴进回复正文即随文显示；
+  - 工具把图片字节写入系统临时缓存，返回引用绝对文件路径的 markdown 图片片段，模型原样粘贴进回复正文即随文显示；
   - 客户端插件自动增强这类图片：圆角样式、悬停显示说明、点击放大查看、加载失败降级。
 - **`save_received_images`**（盲模型收图 → 文件）：
   - 用户往聊天里发图片时，`agent/pre-step` 监听器把消息里的 image 内容块重写为
@@ -160,7 +161,7 @@ npm install
     { "image": { "url": "https://example.com/stars.png" }, "caption": "星空" }
   ]
 }
-// 返回：{ "markdown": ["![深海鲸鱼封面](http://127.0.0.1:<端口>/dsh-plugin-image-tools/show/<id>/0)", "![星空](http://127.0.0.1:<端口>/dsh-plugin-image-tools/show/<id>/1)"], "note": "..." }
+// 返回：{ "markdown": ["![深海鲸鱼封面](<系统临时缓存>/dsh-plugin-image-tools/show/<id>/0.png)", "![星空](<系统临时缓存>/dsh-plugin-image-tools/show/<id>/1.png)"], "note": "..." }
 ```
 
 模型把 `markdown` 数组里的片段**原样**逐行粘贴进回复正文，图片随文字显示：
@@ -168,7 +169,7 @@ npm install
 ```markdown
 这是为你生成的封面候选：
 
-![深海鲸鱼封面](http://127.0.0.1:<端口>/dsh-plugin-image-tools/show/<id>/0)
+![深海鲸鱼封面](<系统临时缓存>/dsh-plugin-image-tools/show/<id>/0.png)
 
 需要调整配色或构图可以告诉我。
 ```
@@ -191,10 +192,15 @@ npm install
    HTML 注释标记 `<!--dsh-pick:v1:<base64url JSON>-->`，携带 pickId 与带图选项下标；
    客户端插件在 `conversation.composer` slot 链注册条目（priority 更小，优先于原生），
    识别标记后渲染图片选择卡；无标记的问题交给原生 UI；
-3. 回复内嵌：`show_images` 返回绝对 URL（宿主 origin 由 `ctx.webServer.host/port`
-   推导），模型粘贴进正文，核心 markdown 渲染器原生显示；客户端再对
-   `/dsh-plugin-image-tools/show/` 前缀的图片做渐进增强（MutationObserver 发现 +
-   单节点样式/事件注入，纯 DOM，不侵入 React 渲染树）；
+3. 回复内嵌：`show_images` 把图片字节落盘到系统临时缓存目录
+   （`<temp>/dsh-plugin-image-tools/show/<showId>/<index>.<ext>`），返回引用绝对
+   文件路径的 markdown 片段；模型粘贴进正文，核心 markdown 渲染器把绝对文件
+   路径改写为宿主 `/api/file` 文件通道（Web GUI 同源直达；DSH Desktop 下为
+   `dsh-app://app/api/file`，由桌面壳附带桌面凭据转发），两端都能出图，并带
+   核心原生样式与点击放大/大图预览；客户端另对 `/dsh-plugin-image-tools/show/`
+   前缀的图片（旧格式历史消息，字节由内存注册表的 `/show/` 路由继续提供）做
+   渐进增强（MutationObserver 发现 + 单节点样式/事件注入，纯 DOM，不侵入
+   React 渲染树）；
 4. 盲模型收图：注册 `agent/pre-step` waterfall 监听器（与 agent-instructions /
    time-context 同机制），把进入 LLM 步骤的消息批次里的 image 块重写为文本占位符
    （登记附件 ref 到 TTL 注册表），会话日志/UI 因此保持纯文本安全；客户端增强器
@@ -211,18 +217,25 @@ npm install
   （给模型能力补上 image 输入模态）。该 patch 是**排他**的——不能与其它同样改写
   `resolveModelInfo` 的插件共存（后装者会覆盖先装者的补丁）；卸载时本插件只在
   当前实现仍是自己的补丁时才还原，不会拆掉其它插件的补丁。
-- 图片字节仅存于进程内存：选择卡图片随问题回答/取消立即释放；
-  内嵌图片与附件回显依赖 30 分钟 TTL 清理（需存活到回复渲染完成）。
+- 选择卡图片随问题回答/取消立即释放（字节仅存于进程内存）；回复内嵌图片额外
+  落盘到系统临时缓存（渲染经宿主 `/api/file` 通道读取），与附件回显一样依赖
+  30 分钟 TTL 清理（需存活到回复渲染完成），内嵌图片的缓存目录随 TTL 一并删除。
 - **浏览器缓存兜底**：图片路由的 URL 是内容寻址的（pickId/showId 为 UUID、
   attachmentId 为内容哈希），字节永不改变，因此响应头下发
-  `Cache-Control: private, max-age=2592000, immutable`（30 天）。图片一旦在
+  `Cache-Control: private, max-age=2592000, immutable`（30 天）；回复内嵌图片
+  走的宿主 `/api/file` 通道对版本化 URL 下发 1 年 immutable 缓存。图片一旦在
   浏览器里加载成功，字节就留在浏览器本地缓存——之后源文件被删除/覆盖、
   服务端 TTL 清理、甚至 dsh 重启，刷新页面 / 回看历史消息时浏览器直接命中
   本地缓存，图片依然可见（不再向服务端发请求）。
 - 单张图片上限 20 MiB；仅支持 PNG / JPEG / WebP / GIF（按魔数校验，声明不符会报错）。
 - 图片路由为同源普通 HTTP 路由（与 GUI 同信任级别），未加额外鉴权。
-- 内嵌图片的 markdown URL 是绝对地址（`http://host:port`，由服务端监听配置推导）；
-  若 GUI 经过反向代理/换端口访问，历史消息里的图片地址可能失效（同选择卡的限制）。
+- 内嵌图片的 markdown 引用目标是系统临时缓存的绝对路径，由核心渲染器改写为
+  宿主 `/api/file` 文件通道显示（认证与缓存都走该通道）。两种备选都不可行：
+  绝对 http(s) 回环 URL 在 DSH Desktop 原生窗口下按跨站处理且不携带凭据，会被
+  宿主拒绝（403/401，GitHub issue #6）；站点相对路径会被渲染器当作工作区文件
+  路径改写后按磁盘文件 404。代价：会话记录里会留下宿主本地缓存路径；临时缓存
+  被 TTL 清理或系统清空临时目录后，冷缓存的历史消息不再回显（已显示过的由
+  浏览器长缓存覆盖）。
 
 ## 兼容性
 
@@ -254,6 +267,10 @@ npm install
   `imageHostPath` / `ctx.llm.resolveModelInfo` / `agent/pre-step` / session `ownEvents` + `append` +
   `deriveEventMessage` + `image/offload` 事件；客户端 `slots` / `locale` / `conversation.composer`
   slot）全部在位且签名一致。
+- 0.7.5 起适配 DSH `0.3.0-rc.3`（2026-12-17）：界面文案与用户图片占位符改为英文
+  （`📷 Image sent by the user (name) dshimg:<attachmentId>`）；选择卡主按钮 / 选中态改用
+  `--dsw-alias-button-primary-*` 与 `--dsw-alias-label-primary*` 主题 token，卡片阴影改用
+  `--dsw-elevation-panel`；热重载时同步刷新注入的 `<style>` 内容。
 - 纯文字问题不受本插件影响（放行给原生 UI）。
 - 依赖客户端服务：`slots` / `locale`。
 

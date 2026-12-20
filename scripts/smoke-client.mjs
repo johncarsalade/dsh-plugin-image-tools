@@ -115,11 +115,11 @@ const fit4 = mod.fitBaseSize(3000, 3000, 400, 300)
 assert.ok(fit4.w0 <= 368 + 1e-9 && fit4.h0 <= 246 + 1e-9, '小视口下同时受宽高约束')
 
 // 5b) 盲模型收图占位符 token 提取
-assert.deepEqual(mod.extractImageTokenIds('📷 图片 dshimg:att-aaa111bbb222 和 dshimg:att-ccc333ddd444'), ['att-aaa111bbb222', 'att-ccc333ddd444'])
-assert.deepEqual(mod.extractImageTokenIds('📷 图片 dshimg:att-aaa111bbb222 重复 dshimg:att-aaa111bbb222'), ['att-aaa111bbb222'])
+assert.deepEqual(mod.extractImageTokenIds('📷 Image sent by the user dshimg:att-aaa111bbb222 and dshimg:att-ccc333ddd444'), ['att-aaa111bbb222', 'att-ccc333ddd444'])
+assert.deepEqual(mod.extractImageTokenIds('📷 Image sent by the user dshimg:att-aaa111bbb222 repeated dshimg:att-aaa111bbb222'), ['att-aaa111bbb222'])
 // dsh 0.2.0-rc.2 起附件 id 是内容寻址的 sha256:<64 hex>
 const contentAddressed = `sha256:${'a'.repeat(64)}`
-assert.deepEqual(mod.extractImageTokenIds(`📷 图片（p.png） dshimg:${contentAddressed}`), [contentAddressed], '内容寻址 id 应完整保留')
+assert.deepEqual(mod.extractImageTokenIds(`📷 Image sent by the user (p.png) dshimg:${contentAddressed}`), [contentAddressed], '内容寻址 id 应完整保留')
 assert.deepEqual(mod.extractImageTokenIds('没有 token'), [])
 assert.deepEqual(mod.extractImageTokenIds(undefined), [])
 
@@ -194,7 +194,7 @@ assert.deepEqual({ pickId: parsed.pickId, images: parsed.images, human: parsed.h
 
 // 4) 渲染图片选择卡（react-dom/server 初次渲染）
 const { renderToString } = reactDomServer
-const fakeT = (key) => ({ 'nav.cancel': '取消', 'action.skip': '跳过', 'action.next': '下一步', 'submit': '提交', 'option.recommended': '推荐', 'custom.placeholder': '输入答案', 'image.failed': '加载失败', 'image.zoom': '放大查看', 'image.close': '关闭' }[key] ?? key)
+const fakeT = (key) => ({ 'nav.cancel': 'Dismiss all questions', 'action.skip': 'Skip this question', 'action.next': 'Next', 'submit': 'Submit', 'option.recommended': 'Recommended', 'custom.placeholder': 'Type your answer', 'image.failed': 'Image failed to load', 'image.zoom': 'Zoom in', 'image.close': 'Close' }[key] ?? key)
 const fakeWait = {
   kind: 'question',
   key: 'q:1',
@@ -213,7 +213,7 @@ assert.ok(!html.includes('<!--dsh-pick:v1:'), '标记注释应被剥离，不能
 
 // 5) 放大查看：卡片渲染出 zoom 触发按钮（aria-label/title 走 locale），
 //    Lightbox 单独渲染时包含大图、说明与关闭按钮
-assert.ok(html.includes('放大查看'), 'zoom 触发按钮的 locale 文案缺失')
+assert.ok(html.includes('Zoom in'), 'zoom 触发按钮的 locale 文案缺失')
 assert.ok(html.includes('dshpick-zoomHint'), 'zoom 提示图标缺失')
 const lightboxHtml = renderToString(reactModule.createElement(mod.Lightbox, {
   zoom: { src: '/dsh-plugin-image-tools/pick-1/0', label: 'A', description: '第一张' },
@@ -223,6 +223,6 @@ const lightboxHtml = renderToString(reactModule.createElement(mod.Lightbox, {
 assert.ok(lightboxHtml.includes('dshpick-lightbox'), 'lightbox 遮罩未渲染')
 assert.ok(lightboxHtml.includes('/dsh-plugin-image-tools/pick-1/0'), 'lightbox 大图 URL 缺失')
 assert.ok(lightboxHtml.includes('第一张'), 'lightbox 说明缺失')
-assert.ok(lightboxHtml.includes('关闭'), 'lightbox 关闭按钮文案缺失')
+assert.ok(lightboxHtml.includes('Close'), 'lightbox 关闭按钮文案缺失')
 
 console.log('[dsh-plugin-image-tools] client smoke passed')

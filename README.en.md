@@ -43,10 +43,11 @@ clicking the card (or the magnifier).
 The model calls `show_images` in its reply and pastes the returned markdown snippets into
 the body, so the images appear alongside the text.
 
-> Both screenshots are real Web GUI captures (maid-atelier skin).
+> Both screenshots are real Web GUI captures (maid-atelier skin); their Chinese button labels come from the earlier UI copy — since 0.7.5 the UI is English-only.
 
 ## Features
 
+- The UI copy is English-only; the zh and en locales share the same English dictionary.
 - **`ask_user_choice`** (image / mixed image+text options):
   - Each option can carry one image (`path` / `url` / `data`); pure-image, pure-text, and
     image+text options can be mixed within the same question;
@@ -56,8 +57,9 @@ the body, so the images appear alongside the text.
     Esc / clicking the overlay / the close button dismisses it.
 - **`show_images`** (inline images in replies):
   - Shows 1–9 images at a time, each with an optional `caption`;
-  - The tool returns markdown image snippets with absolute URLs; the model pastes them
-    verbatim into the reply body and they render alongside the text;
+  - The tool writes the image bytes into the system temp cache and returns markdown image
+    snippets referencing absolute file paths; the model pastes them verbatim into the reply
+    body and they render alongside the text;
   - The client plugin automatically enhances these images: rounded corners, captions on
     hover, click to zoom, and graceful fallback on load failure.
 - **`save_received_images`** (images received by blind models → files):
@@ -115,8 +117,8 @@ Everything else is zero-configuration:
 - Reads no environment variables, needs no API Key / token, writes no config files;
 - All three image source forms (local path / http(s) URL / base64 data URI) work directly,
   with no whitelist configuration;
-- Inline image previews go through a same-origin byte route (loopback), with no external
-  service dependencies;
+- Inline image previews go through a same-origin byte route served by the host, with no
+  external service dependencies;
 - The package ships with `cordis.patch.yml` mount lines, applied automatically via
   `dsh.profile.bundles` — no manual configuration changes needed.
 
@@ -178,7 +180,7 @@ ships with `cordis.patch.yml` mount lines, applied automatically via `dsh.profil
     { "image": { "url": "https://example.com/stars.png" }, "caption": "Starry sky" }
   ]
 }
-// Returns: { "markdown": ["![Deep-sea whale cover](http://127.0.0.1:<port>/dsh-plugin-image-tools/show/<id>/0)", "![Starry sky](http://127.0.0.1:<port>/dsh-plugin-image-tools/show/<id>/1)"], "note": "..." }
+// Returns: { "markdown": ["![Deep-sea whale cover](<system temp cache>/dsh-plugin-image-tools/show/<id>/0.png)", "![Starry sky](<system temp cache>/dsh-plugin-image-tools/show/<id>/1.png)"], "note": "..." }
 ```
 
 The model pastes the snippets from the `markdown` array **verbatim**, line by line, into
@@ -187,7 +189,7 @@ the reply body, and the images appear alongside the text:
 ```markdown
 Here are the cover candidates generated for you:
 
-![Deep-sea whale cover](http://127.0.0.1:<port>/dsh-plugin-image-tools/show/<id>/0)
+![Deep-sea whale cover](<system temp cache>/dsh-plugin-image-tools/show/<id>/0.png)
 
 Let me know if you'd like the colors or composition adjusted.
 ```
@@ -211,11 +213,16 @@ images **cannot** be stuffed into the option / content fields. Instead, this plu
    plugin registers an entry in the `conversation.composer` slot chain (smaller priority
    value, so it takes precedence over the native one) and renders the image choice card
    once it recognizes the marker; questions without the marker go to the native UI;
-3. Inline in replies: `show_images` returns absolute URLs (host origin derived from
-   `ctx.webServer.host/port`); the model pastes them into the body and the core markdown
-   renderer displays them natively; the client then progressively enhances images whose
-   src starts with `/dsh-plugin-image-tools/show/` (discovery via MutationObserver +
-   single-node style/event injection, pure DOM, no intrusion into the React render tree);
+3. Inline in replies: `show_images` writes the image bytes into a system temp cache
+   directory (`<temp>/dsh-plugin-image-tools/show/<showId>/<index>.<ext>`) and returns
+   markdown snippets referencing absolute file paths; the model pastes them into the body
+   and the core markdown renderer rewrites the file paths onto the host's `/api/file`
+   media channel (same-origin in the Web GUI; `dsh-app://app/api/file` in DSH Desktop,
+   forwarded by the desktop shell with its credentials), so images render on both clients
+   with native styling and click-to-zoom/lightbox; the client additionally enhances images
+   whose src starts with `/dsh-plugin-image-tools/show/` (legacy historical messages,
+   bytes still served by the in-memory `/show/` route) via MutationObserver discovery +
+   single-node style/event injection, pure DOM, no intrusion into the React render tree;
 4. Images received by blind models: an `agent/pre-step` waterfall listener is registered
    (same mechanism as agent-instructions / time-context) and rewrites the image blocks in
    the message batches entering the LLM step into text placeholders (registering the
@@ -228,24 +235,33 @@ See `设计说明.md` for details.
 
 ## Security and limitations
 
-- Image bytes live only in process memory: choice-card images are freed as soon as the
-  question is answered/canceled; inline images and attachment echoes rely on a 30-minute
-  TTL cleanup (they must survive until reply rendering completes).
+- Choice-card image bytes live only in process memory and are freed as soon as the
+  question is answered/canceled; inline images are additionally written to the system
+  temp cache (rendered through the host's `/api/file` channel) and attachment echoes
+  rely on a 30-minute TTL cleanup (they must survive until reply rendering completes);
+  the inline-image cache directory is deleted together with the TTL cleanup.
 - **Browser cache as a safety net**: image route URLs are content-addressed (pickId/showId
   are UUIDs, attachmentId is a content hash) and the bytes never change, so responses are
-  sent with `Cache-Control: private, max-age=2592000, immutable` (30 days). Once an image
-  has loaded successfully in the browser, its bytes stay in the browser's local cache —
-  afterwards, even if the source file is deleted/overwritten, the server-side TTL cleans
-  up, or dsh restarts, refreshing the page or revisiting history hits the local cache
-  directly and the images remain visible (no further requests to the server).
+  sent with `Cache-Control: private, max-age=2592000, immutable` (30 days); inline images
+  go through the host's `/api/file` channel, which serves versioned URLs with a one-year
+  immutable cache. Once an image has loaded successfully in the browser, its bytes stay
+  in the browser's local cache — afterwards, even if the source file is deleted/overwritten,
+  the server-side TTL cleans up, or dsh restarts, refreshing the page or revisiting history
+  hits the local cache directly and the images remain visible (no further requests to the
+  server).
 - Each image is capped at 20 MiB; only PNG / JPEG / WebP / GIF are supported (validated by
   magic numbers; a mismatch with the declared type raises an error).
 - Image routes are plain same-origin HTTP routes (same trust level as the GUI) with no
   extra authentication.
-- The markdown URLs of inline images are absolute addresses (`http://host:port`, derived
-  from the server's listening configuration); if the GUI is accessed through a reverse
-  proxy or on a different port, image addresses in historical messages may break (same
-  limitation as choice cards).
+- The markdown reference targets of inline images are absolute paths inside the system
+  temp cache; the core renderer rewrites them onto the host's `/api/file` media channel
+  (authentication and caching both happen there). Two alternatives do not work: absolute
+  http(s) loopback URLs are treated as cross-site without credentials in the DSH Desktop
+  native window and are rejected (403/401, GitHub issue #6); site-relative paths are
+  mistaken for workspace file paths by the renderer and 404 on disk lookup. The trade-off:
+  session records contain host-local cache paths, and once the temp cache is TTL-cleaned
+  or the OS wipes the temp directory, historical messages no longer re-render on a cold
+  cache (already-seen images remain covered by the browser's long cache).
 
 ## Compatibility
 
@@ -288,6 +304,11 @@ See `设计说明.md` for details.
   `agent/pre-step` / session `ownEvents` + `append` + `deriveEventMessage` + the `image/offload`
   event; client-side `slots` / `locale` / the `conversation.composer` slot) is present with
   unchanged signatures.
+- Since 0.7.5, adapted to DSH `0.3.0-rc.3` (2026-12-17): UI copy and the user-image placeholder
+  are now English (`📷 Image sent by the user (name) dshimg:<attachmentId>`); the choice-card
+  primary button / selected states use the `--dsw-alias-button-primary-*` and
+  `--dsw-alias-label-primary*` theme tokens, the card shadow uses `--dsw-elevation-panel`,
+  and the injected `<style>` content is refreshed on hot reload.
 - Plain-text questions are unaffected (handed to the native UI).
 - Depends on the client services `slots` / `locale`.
 

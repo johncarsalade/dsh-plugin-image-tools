@@ -7,16 +7,17 @@
  *   3. 图片路由能按 /dsh-plugin-image-tools/<pickId>/<index> 与
  *      /dsh-plugin-image-tools/show/<showId>/<index> 出字节和 content-type；
  *   4. 回答映射与清理（pick 条目在答案返回后被删除）；
- *   5. show_images.execute 返回绝对 URL 的 markdown 片段，图片注册表存活
- *      （回复渲染需要），路由可访问。
+ *   5. show_images.execute 把图片落盘到系统临时缓存并返回引用绝对文件路径
+ *      的 markdown 片段（核心渲染器经 /api/file 文件通道显示），图片注册表
+ *      存活（回复渲染需要），路由可访问。
  *
  * 运行：node scripts/smoke-server.mjs
  */
 import { strict as assert } from 'node:assert'
-import { mkdtempSync, readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { apply, IMAGE_CACHE_CONTROL, ROUTE_PREFIX } from '../lib/index.js'
+import { apply, IMAGE_CACHE_CONTROL, ROUTE_PREFIX, SHOW_CACHE_DIR } from '../lib/index.js'
 
 const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
 
@@ -188,14 +189,19 @@ const showResult = await showDef.execute({
 }, exec)
 assert.ok(Array.isArray(showResult.markdown), 'show_images 应返回 markdown 数组')
 assert.equal(showResult.markdown.length, 2)
-const url0 = showResult.markdown[0].match(/\]\((http[^)]+)\)/)?.[1]
-const url1 = showResult.markdown[1].match(/\]\((http[^)]+)\)/)?.[1]
-assert.ok(url0 && url0.startsWith('http://127.0.0.1:3080'), `URL 应为绝对 origin：${url0}`)
-assert.ok(url0.includes(`${ROUTE_PREFIX}/show/`), `URL 应含 show 路由：${url0}`)
+const target0 = showResult.markdown[0].match(/\]\(([^)]+)\)/)?.[1]
+assert.ok(target0 && !/^https?:\/\//u.test(target0) && !target0.startsWith('/'), `目标应为绝对文件路径：${target0}`)
+const file0 = decodeURIComponent(target0)
+const cacheRoot = SHOW_CACHE_DIR.replace(/\\/gu, '/')
+assert.ok(file0.startsWith(`${cacheRoot}/`), `落盘文件应在缓存根目录下：${file0}`)
+assert.ok(existsSync(file0), `markdown 引用的文件应已写入：${file0}`)
+assert.deepEqual(readFileSync(file0), pngBytes, '落盘字节应与图片一致')
 assert.ok(showResult.markdown[0].includes('![深海鲸鱼封面]'), '第一张应带 caption alt')
-assert.ok(showResult.markdown[1].includes('![图片]'), '无 caption 时 alt 用默认文案')
-const showId = url0.match(/\/show\/([^/]+)\//)?.[1]
-assert.ok(showId, '无法从 URL 提取 showId')
+assert.ok(showResult.markdown[1].includes('![Image]'), '无 caption 时 alt 用默认文案')
+const target1 = decodeURIComponent(showResult.markdown[1].match(/\]\(([^)]+)\)/)?.[1] ?? '')
+assert.ok(target1.endsWith('/1.png') && existsSync(target1), `第二张应落盘为 1.png：${target1}`)
+const showId = file0.match(/\/show\/([^/]+)\//)?.[1]
+assert.ok(showId, '无法从落盘路径提取 showId')
 
 // 回复渲染期条目应存活：两张都能出图
 let showServed = []
@@ -220,6 +226,8 @@ route.handler(
   { writeHead(status) { showNotFound = { status } }, end() {} },
 )
 assert.equal(showNotFound.status, 404)
+rmSync(join(SHOW_CACHE_DIR, showId), { recursive: true, force: true })
+assert.ok(!existsSync(join(SHOW_CACHE_DIR, showId)), '测试收尾应删除落盘缓存')
 
 // show_images 参数校验
 await assert.rejects(() => showDef.execute({ images: [] }, exec), /不能为空/)

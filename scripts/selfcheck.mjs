@@ -9,8 +9,8 @@ import {
   buildPickMarker,
   parsePickMarker,
   loadOptionImage,
-  originOf,
   safeAlt,
+  imageMarkdownTarget,
   mediaTypeToExt,
   imagePlaceholderText,
   extractImageTokenIds,
@@ -147,16 +147,13 @@ async function main() {
     assert.equal(parsePickMarker('<!--dsh-pick:v1:broken-->'), null)
   })
 
-  // --- originOf（show_images 的绝对 URL 推导） ---
-  await ok('origin uses host/port', () => {
-    assert.equal(originOf({ webServer: { host: '127.0.0.1', port: 3080 } }), 'http://127.0.0.1:3080')
-  })
-  await ok('origin falls back for 0.0.0.0', () => {
-    assert.equal(originOf({ webServer: { host: '0.0.0.0', port: 5173 } }), 'http://127.0.0.1:5173')
-  })
-  await ok('origin tolerates missing ctx', () => {
-    assert.equal(originOf(undefined), 'http://127.0.0.1')
-    assert.equal(originOf({}), 'http://127.0.0.1')
+  // --- imageMarkdownTarget（落盘路径 → markdown 图片引用目标） ---
+  await ok('imageMarkdownTarget normalizes separators and encodes', () => {
+    assert.equal(
+      imageMarkdownTarget('C:\\Users\\a b\\x(1)#q?.png'),
+      'C:/Users/a%20b/x%281%29%23q%3F.png',
+    )
+    assert.equal(imageMarkdownTarget('D:/纯聊天/图.png'), 'D:/纯聊天/图.png')
   })
 
   // --- safeAlt（caption → markdown alt 安全文本） ---
@@ -165,8 +162,8 @@ async function main() {
   })
   await ok('safeAlt strips markdown-breaking chars', () => {
     assert.equal(safeAlt('A]B\nC\rD'), 'A B C D')
-    assert.equal(safeAlt('   '), '图片')
-    assert.equal(safeAlt(undefined), '图片')
+    assert.equal(safeAlt('   '), 'Image')
+    assert.equal(safeAlt(undefined), 'Image')
   })
 
   // --- 盲模型收图：媒体类型/占位符/token 提取/消息重写 ---
@@ -180,13 +177,13 @@ async function main() {
   await ok('imagePlaceholderText embeds token', () => {
     const text = imagePlaceholderText({ attachmentId: 'abc123def456', mediaType: 'image/png', width: 10, height: 20 })
     assert.ok(text.includes('dshimg:abc123def456'), '占位符应含 token')
-    assert.ok(text.includes('图片'), '占位符应说明是图片')
+    assert.ok(text.includes('Image sent by the user'), '占位符应说明是图片')
   })
   await ok('extractImageTokenIds finds ids', () => {
-    assert.deepEqual(extractImageTokenIds('📷 图片 dshimg:aaa111bbb222 和 dshimg:ccc333ddd444 和 dshimg:aaa111bbb222'), ['aaa111bbb222', 'ccc333ddd444'])
+    assert.deepEqual(extractImageTokenIds('📷 Image sent by the user dshimg:aaa111bbb222 and dshimg:ccc333ddd444 and dshimg:aaa111bbb222'), ['aaa111bbb222', 'ccc333ddd444'])
     // dsh 0.2.0-rc.2 起附件 id 是内容寻址的 sha256:<64 hex>
     const contentAddressed = `sha256:${'a'.repeat(64)}`
-    assert.deepEqual(extractImageTokenIds(`📷 图片（p.png） dshimg:${contentAddressed}`), [contentAddressed], '内容寻址 id 应完整保留')
+    assert.deepEqual(extractImageTokenIds(`📷 Image sent by the user (p.png) dshimg:${contentAddressed}`), [contentAddressed], '内容寻址 id 应完整保留')
     assert.deepEqual(extractImageTokenIds('没有 token'), [])
     assert.deepEqual(extractImageTokenIds(undefined), [])
   })
@@ -256,7 +253,7 @@ async function main() {
     await assert.rejects(() => tool.execute({}, {}), /questions 不能为空/)
   })
   await ok('show tool rejects null args', async () => {
-    await assert.rejects(() => showImagesTool({}).execute(null, {}), /images 缺失/)
+    await assert.rejects(() => showImagesTool().execute(null, {}), /images 缺失/)
   })
   await ok('save tool rejects null args', async () => {
     await assert.rejects(() => saveReceivedImagesTool({}).execute(null, {}), /images 缺失/)

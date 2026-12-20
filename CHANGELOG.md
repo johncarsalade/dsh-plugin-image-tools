@@ -35,6 +35,46 @@
   longer skew the zoom.
 - Docs: README/README.en compatibility sections updated to the tested DSH `0.2.2-rc.3`.
 
+## [0.7.6] - 2026-12-19
+
+- 修复：`show_images` 回复内嵌图片在 **DSH Desktop 原生窗口无法显示**
+  （GitHub issue #6）。根因有两层：① 旧版 markdown 拼绝对回环 URL
+  （`http://127.0.0.1:<port>/...`），Desktop 渲染页面对它的请求按跨站处理且
+  不携带凭据，被宿主信任栅栏/认证层拒绝（403/401；桌面壳只对
+  `dsh-app://app/...` 转发附加凭据）；② 改回站点相对路径也不行——核心 markdown
+  渲染器会把 `/` 开头的目标当作**工作区文件路径**改写为 `/api/file?path=...`
+  按磁盘文件读取（404），且对加载失败的图片一次性替换为「图片无法预览」文本，
+  客户端事后无法补救。
+- 修复方案：`show_images` 把图片字节落盘到系统临时缓存
+  （`<os.tmpdir()>/dsh-plugin-image-tools/show/<showId>/<index>.<ext>`），返回
+  引用**绝对文件路径**的 markdown 片段。核心渲染器把绝对文件路径改写为宿主
+  `/api/file` 文件通道（Desktop 下即 `dsh-app://app/api/file`，桌面壳带凭据转发；
+  Web GUI 同源直达），两端都能出图，并自动获得核心原生样式、点击放大与大图
+  预览；`/api/file` 的版本化 URL 带 1 年 immutable 缓存，「见过就不消失」的
+  兜底更强。缓存目录随 30 分钟 TTL 清理同步删除。
+- 清理：删除不再使用的 `originOf()` 导出；`showImagesTool` 不再需要 `ctx` 参数；
+  新增纯函数 `imageMarkdownTarget`（路径 → markdown 引用目标，正斜杠化 +
+  空格/圆括号/#/? 百分号编码）。内存注册表与 `/show/` 路由保留（旧格式历史
+  消息仍可出图，客户端增强逻辑不变）。selfcheck / smoke-server 断言与
+  README（中英）、`设计说明.md` 同步更新。
+
+## [0.7.5] - 2026-12-17
+
+- 界面文案改为英文（PR #5，感谢 @Grabli666）：选择卡、图片缩放/查看器与错误文案统一英文；
+  用户图片占位符改为 `📷 Image sent by the user (name) dshimg:<attachmentId>`；补全图片回显的
+  alt/title 与 Lightbox 关闭按钮文案，`show_images` 无 caption 时的 alt 回退改为 `Image`。
+- 整理：zh / en 语言环境共用同一套英文文案，去掉两份重复且措辞不一致的字典；
+  selfcheck / smoke 同步新占位符与默认 alt 断言；`package.json` 英文描述校对；
+  更新 `设计说明.md` 占位符示例与 README 的界面语言/截图说明。
+- 修复：适配 DSH `0.3.0-rc.3` 主题 token——选择卡主按钮（Submit / Next）改用
+  `--dsw-alias-button-primary-fill` / `--dsw-alias-button-primary-hover` 与
+  `--dsw-alias-label-primary-foreground`（此前套用中性的
+  `--dsw-alias-interactive-bg-active`，在 0.3.0 里是半透明灰，按钮看起来永远是灰的）；
+  选中勾选、多选 checkbox 与卡片选中描边改用 `--dsw-alias-label-primary` 系列；
+  卡片阴影改用 `--dsw-elevation-panel`（旧 `--dsw-shadow-lv2` 在 0.3.0 已不存在）。
+- 修复：样式注入改为热重载时复用已有 `<style>` 节点并刷新内容（此前只在节点不存在时
+  写入 CSS，HMR 换掉 JS 模块后旧 CSS 仍残留，按钮配色修复不生效）。
+
 ## [0.7.4] - 2026-11-28
 
 - 清理：删除 `peerDependencies` 里的 `@deepseek-ai/cordis`。本插件源码不 import 任何
