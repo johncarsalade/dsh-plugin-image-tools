@@ -124,7 +124,7 @@ Inline images ride the host's `/api/file` channel because the alternatives fail:
 ## Further Exploration
 
 - [Upstream project](https://github.com/Pasumao/dsh-plugin-image-tools) — this fork tracks its development.
-- [CHANGELOG.md](CHANGELOG.md) — the fork's version history and DSH compatibility notes.
+- The git history (and [GitHub releases](https://github.com/johncarsalade/dsh-plugin-image-tools/releases)) — version history and DSH compatibility notes.
 
 ## Model Experience
 
@@ -135,7 +135,7 @@ The model calls the three tools as ordinary function calls and receives only tex
 - Each image is capped at 20 MiB; PNG, JPEG, WebP, and GIF only, validated by magic numbers.
 - Choice-card bytes live in process memory until answered; inline images and attachment echoes rely on a 30-minute TTL and the browser's long-lived immutable cache for historical messages.
 - Inline-image markdown references are host-local cache paths: once the temp cache is cleaned, cold re-renders of old messages lose the images (already-loaded pages keep them via the browser cache).
-- Adapted and verified against DSH 0.3.0-rc.3; earlier-version compatibility notes live in the changelog.
+- Adapted and verified against DSH 0.3.0-rc.3; earlier-version compatibility notes live in the git history.
 
 ### Dev Note
 

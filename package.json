@@ -1,7 +1,7 @@
 {
   "name": "@johncarsalade/dsh-plugin-image-tools",
   "description": "DSH image plugin with three tools for three scenarios: ask_user_choice for image / mixed image-text choice cards (rendered in the Web GUI, zoomable), show_images for inline images in replies (mixed text and images), and save_received_images to save user-sent images for blind models as workspace files. Supports local paths / http(s) URLs / base64 data URIs. Zero-token local rendering, implemented purely as a plugin with no core changes. Chat image zoom is handled by the native lightbox.",
-  "version": "0.7.4-ours.2",
+  "version": "0.7.6-ours.1",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -14,8 +14,7 @@
     "scripts",
     "cordis.patch.yml",
     "README.md",
-    "CHANGELOG.md",
-    "LICENSE"
+    "LICENSE.md"
   ],
   "scripts": {
     "selfcheck": "node scripts/selfcheck.mjs",
