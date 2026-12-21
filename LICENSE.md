@@ -1,5 +1,6 @@
 MIT License
 
+Copyright (c) 2026 Jonathan Carsalade (fork changes)
 Copyright (c) 2026 Pasumao
 
 Permission is hereby granted, free of charge, to any person obtaining a copy

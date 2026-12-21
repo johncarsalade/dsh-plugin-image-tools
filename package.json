@@ -1,5 +1,5 @@
 {
-  "name": "dsh-plugin-image-tools",
+  "name": "@johncarsalade/dsh-plugin-image-tools",
   "description": "DSH image plugin with three tools for three scenarios: ask_user_choice for image / mixed image-text choice cards (rendered in the Web GUI, zoomable), show_images for inline images in replies (mixed text and images), and save_received_images to save user-sent images for blind models as workspace files. Supports local paths / http(s) URLs / base64 data URIs. Zero-token local rendering, implemented purely as a plugin with no core changes. Chat image zoom is handled by the native lightbox.",
   "version": "0.7.4-ours.2",
   "type": "module",
@@ -12,13 +12,10 @@
   "files": [
     "lib",
     "scripts",
-    "docs",
     "cordis.patch.yml",
     "README.md",
-    "README.en.md",
     "CHANGELOG.md",
-    "LICENSE",
-    "设计说明.md"
+    "LICENSE"
   ],
   "scripts": {
     "selfcheck": "node scripts/selfcheck.mjs",
@@ -56,11 +53,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Pasumao/dsh-plugin-image-tools.git"
+    "url": "git+https://github.com/johncarsalade/dsh-plugin-image-tools.git"
   },
-  "homepage": "https://github.com/Pasumao/dsh-plugin-image-tools#readme",
+  "homepage": "https://github.com/johncarsalade/dsh-plugin-image-tools#readme",
   "bugs": {
-    "url": "https://github.com/Pasumao/dsh-plugin-image-tools/issues"
+    "url": "https://github.com/johncarsalade/dsh-plugin-image-tools/issues"
   },
   "license": "MIT",
   "dsh": {
@@ -71,5 +68,8 @@
       "inject": [],
       "platform": "web"
     }
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
