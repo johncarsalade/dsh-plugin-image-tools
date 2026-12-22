@@ -16,7 +16,7 @@
 import { strict as assert } from 'node:assert'
 import { mkdtempSync, readFileSync, existsSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import { apply, IMAGE_CACHE_CONTROL, ROUTE_PREFIX, SHOW_CACHE_DIR } from '../lib/index.js'
 
 const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4])
@@ -190,7 +190,7 @@ const showResult = await showDef.execute({
 assert.ok(Array.isArray(showResult.markdown), 'show_images 应返回 markdown 数组')
 assert.equal(showResult.markdown.length, 2)
 const target0 = showResult.markdown[0].match(/\]\(([^)]+)\)/)?.[1]
-assert.ok(target0 && !/^https?:\/\//u.test(target0) && !target0.startsWith('/'), `目标应为绝对文件路径：${target0}`)
+assert.ok(target0 && !/^https?:\/\//u.test(target0) && isAbsolute(target0), `目标应为绝对文件路径：${target0}`)
 const file0 = decodeURIComponent(target0)
 const cacheRoot = SHOW_CACHE_DIR.replace(/\\/gu, '/')
 assert.ok(file0.startsWith(`${cacheRoot}/`), `落盘文件应在缓存根目录下：${file0}`)

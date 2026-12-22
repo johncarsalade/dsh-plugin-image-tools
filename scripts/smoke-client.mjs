@@ -42,6 +42,14 @@ assert.equal(spec.id, 'dsh-plugin-image-tools')
 const shimRequire = (name) => {
   if (name === 'react/jsx-runtime') return require(jsxRuntime)
   if (name === 'react') return reactModule
+  if (name === 'react-dom') {
+    // The server renderer does not support portals: stub createPortal to
+    // render its subtree directly so the Lightbox content can be inspected
+    // via renderToString.
+    const reactDom = localRequire('react-dom')
+    return { ...reactDom, createPortal: (children) => children }
+  }
+  if (name === 'react-dom/client') return localRequire('react-dom/client')
   throw new Error(`unexpected require: ${name}`)
 }
 const mod = spec.factory(shimRequire)
@@ -215,11 +223,15 @@ assert.ok(!html.includes('<!--dsh-pick:v1:'), '标记注释应被剥离，不能
 //    Lightbox 单独渲染时包含大图、说明与关闭按钮
 assert.ok(html.includes('Zoom in'), 'zoom 触发按钮的 locale 文案缺失')
 assert.ok(html.includes('dshpick-zoomHint'), 'zoom 提示图标缺失')
+// The client code references document.body inline in the portal argument:
+// with the createPortal stub above, a placeholder document is enough here.
+globalThis.document = { body: null }
 const lightboxHtml = renderToString(reactModule.createElement(mod.Lightbox, {
   zoom: { src: '/dsh-plugin-image-tools/pick-1/0', label: 'A', description: '第一张' },
   onClose: () => {},
   t: fakeT,
 }))
+delete globalThis.document
 assert.ok(lightboxHtml.includes('dshpick-lightbox'), 'lightbox 遮罩未渲染')
 assert.ok(lightboxHtml.includes('/dsh-plugin-image-tools/pick-1/0'), 'lightbox 大图 URL 缺失')
 assert.ok(lightboxHtml.includes('第一张'), 'lightbox 说明缺失')
