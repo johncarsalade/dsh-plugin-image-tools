@@ -1,3 +1,3 @@
 - insert:
     - id: dsh-plugin-image-tools
-      name: @johncarsalade/dsh-plugin-image-tools
+      name: '@johncarsalade/dsh-plugin-image-tools'
