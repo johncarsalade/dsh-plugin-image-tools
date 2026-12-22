@@ -23,6 +23,7 @@
     "prepublishOnly": "npm run smoke"
   },
   "devDependencies": {
+    "git-cliff": "^2.14.2",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
