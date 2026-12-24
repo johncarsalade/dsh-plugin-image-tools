@@ -37,7 +37,7 @@ globalThis.window = {
 const code = readFileSync(join(ROOT, 'lib', 'client.js'), 'utf8')
 new Function(code)()
 assert.ok(spec !== null, 'module loader not invoked')
-assert.equal(spec.id, 'dsh-plugin-image-tools')
+assert.equal(spec.id, '@johncarsalade/dsh-plugin-image-tools')
 
 const shimRequire = (name) => {
   if (name === 'react/jsx-runtime') return require(jsxRuntime)
